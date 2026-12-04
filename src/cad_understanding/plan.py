@@ -16,6 +16,7 @@ SAFE_PLAN_OPS = {
     "draw_ellipse_arc",
     "draw_rectangle",
     "draw_polyline",
+    "polyline_set_bulge",
     "draw_polygon",
     "draw_spline",
     "draw_text",
@@ -38,6 +39,7 @@ SAFE_PLAN_OPS = {
     "edit_table_cell",
     "format_table",
     "add_linear_dimension",
+    "add_rotated_dimension",
     "add_radial_dimension",
     "add_diametric_dimension",
     "add_hatch",
@@ -52,6 +54,13 @@ SAFE_PLAN_OPS = {
 
 DANGEROUS_OPS = {"send_command", "execute_sql_query", "execute_query", "purge_drawing", "audit_drawing"}
 PLAN_OP_ARG_SCHEMAS = {
+    "polyline_set_bulge": {
+        "required": {"handle", "index", "bulge"},
+    },
+    "add_rotated_dimension": {
+        "required": {"x1", "y1", "x2", "y2", "text_x", "text_y", "rotation"},
+        "optional": {"layer"},
+    },
     "draw_line": {
         "required": {"start_x", "start_y", "end_x", "end_y"},
         "optional": {"start_z", "end_z", "layer", "color"},
@@ -79,11 +88,13 @@ def _tool_dispatch() -> Dict[str, Callable[..., Any]]:
         edit_tools,
         hatch_tools,
         layer_tools,
+        polyline_tools,
         text_tools,
         utility_tools,
     )
 
-    modules = [drawing_tools, edit_tools, layer_tools, dimension_tools, hatch_tools, block_tools, text_tools, utility_tools]
+    modules = [drawing_tools, edit_tools, layer_tools, dimension_tools, hatch_tools,
+               polyline_tools, block_tools, text_tools, utility_tools]
     dispatch: Dict[str, Callable[..., Any]] = {}
     for module in modules:
         for op in SAFE_PLAN_OPS:
@@ -297,6 +308,7 @@ def _expected_entity_type(op: str) -> Optional[str]:
         "insert_block": "AcDbBlockReference",
         "add_hatch": "AcDbHatch",
         "add_linear_dimension": "AcDbRotatedDimension",
+        "add_rotated_dimension": "AcDbRotatedDimension",
         "add_radial_dimension": "AcDbRadialDimension",
         "add_diametric_dimension": "AcDbDiametricDimension",
     }
