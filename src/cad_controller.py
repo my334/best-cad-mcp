@@ -19,6 +19,8 @@ import logging
 import os
 import shutil
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional, List, Tuple, Dict, Any
 from src.cad_utils import (
     DetailLevel,
@@ -61,9 +63,32 @@ def from_variant_point(variant) -> Tuple[float, float, float]:
 
 # ── Decorators ──────────────────────────────────────────────────
 
+_bound_drawing = ContextVar("bound_drawing", default=None)
+
+
+@contextmanager
+def bound_drawing(document):
+    """Bind in-process tool calls to one saved document, including undo on failure."""
+    filename = document.FullName
+    if not filename or not os.path.isabs(filename):
+        raise ValueError("A saved AutoCAD document with an absolute path is required")
+    token = _bound_drawing.set((document, os.path.normcase(filename)))
+    try:
+        yield
+    finally:
+        _bound_drawing.reset(token)
+
+
 def require_document(func):
     """Decorator ensuring an AutoCAD document is open before the tool runs."""
     def wrapper(self, *args, **kwargs):
+        bound = _bound_drawing.get()
+        if bound is not None:
+            document, filename = bound
+            if os.path.normcase(self.acad.ActiveDocument.FullName) != filename:
+                raise RuntimeError("The active AutoCAD drawing changed during execution")
+            self.doc = document
+            return func(self, *args, **kwargs)
         self._ensure_connected()
         if self.acad is None:
             return {"success": False,
